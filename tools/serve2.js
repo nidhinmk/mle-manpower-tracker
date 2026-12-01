@@ -1,0 +1,3 @@
+// Like serve.js, and also serves other _test_* files (e.g. a sheet to upload in a test).
+const http=require('http'),fs=require('fs'),path=require('path');const root=process.argv[2];
+http.createServer((q,r)=>{const name=q.url==='/'?'_test_tracker.html':decodeURIComponent(q.url.slice(1));if(!/^_test_[\w.]+$/.test(name)){r.writeHead(404);return r.end();}const f=path.join(root,name);if(!fs.existsSync(f)){r.writeHead(404);return r.end();}r.writeHead(200,{'content-type':name.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream'});fs.createReadStream(f).pipe(r);}).listen(8765,'127.0.0.1');

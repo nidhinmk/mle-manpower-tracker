@@ -1,0 +1,2 @@
+# Keep line endings exactly as written: the build scripts match text that spans lines.
+* text=auto eol=lf

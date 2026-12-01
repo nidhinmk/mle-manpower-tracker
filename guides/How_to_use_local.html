@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Manpower Tracker - How to use</title>
+<style>
+@page { size: Letter; margin: 14mm 16mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; color: #18212b; font-size: 10.5pt; line-height: 1.4; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 2px; } .sub { color: #5d6874; margin: 0 0 12px; }
+h2 { font-size: 12pt; margin: 14px 0 4px; padding-bottom: 3px; border-bottom: 1px solid #dfe2dc; }
+ol, ul { margin: 4px 0 4px 20px; padding: 0; } li { margin: 2px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; margin-top: 4px; }
+td, th { text-align: left; border-bottom: 1px solid #dfe2dc; padding: 3px 6px; vertical-align: top; }
+th { background: #f4f5f2; }
+.note { background: #fff6e6; border: 1px solid #f0d199; border-radius: 6px; padding: 6px 10px; margin: 8px 0; }
+b.k { white-space: nowrap; }
+</style></head><body>
+<h1>Harrison Industrial - Site Manpower Tracker</h1>
+<p class="sub">How to use it from the shared OneDrive folder (HVC MLE – Electrical)</p>
+
+<h2>Before you start (once per computer)</h2>
+<ol>
+<li>Add the shared <b>Manpower_Tracker</b> folder to your OneDrive ("Add shortcut to My files"), so it syncs to your PC.</li>
+<li>In File Explorer, right-click the folder and choose <b>Always keep on this device</b>. Online-only files can't be read by the tracker.</li>
+<li>Open <b>Manpower_Tracker.html</b> by double-clicking it in File Explorer, in <b>Microsoft Edge or Google Chrome</b>. Opening it from the OneDrive website, Teams, Firefox or Safari shows the numbers but you can't update them.</li>
+<li>Click <b>Planner view</b> (bottom right). In the bars at the top, click each button once and pick the file from the shared folder:
+<table>
+<tr><th>Button</th><th>File</th></tr>
+<tr><td>Open data file…</td><td>Data\manpower_data.csv</td></tr>
+<tr><td>Connect timesheet…</td><td>Timesheet\Manpower_Look_Ahead_Schedule_1.xlsx</td></tr>
+<tr><td>Link Manpower_Tracker.html…</td><td>Manpower_Tracker.html (the tracker itself, so it keeps the latest numbers)</td></tr>
+<tr><td>Connect calendar…</td><td>Calendar\RKM_HVC_Taskwise_Manpower_Calendar_Nov6_to_End_updated_Nov21.xlsx</td></tr>
+<tr><td>Open cwa_actuals.csv…</td><td>Data\cwa_actuals.csv</td></tr>
+<tr><td>Connect schedule…</td><td>Schedule\RKM_HVC_Schedule_Nov22_with_Nov21_daily_update.xlsx</td></tr>
+<tr><td>Upload daily update…</td><td>the latest file in Schedule\Daily_updates (pick the new one each day)</td></tr>
+<tr><td>Connect clearance sheet…</td><td>the latest file in Clearance (now: MLE clearance update_Nov24.xlsx)</td></tr>
+</table>
+The browser remembers these. Next time, if a bar is highlighted, click its <b>Allow access</b> button.</li>
+</ol>
+
+<h2>What’s in the folder</h2>
+<table>
+<tr><td>Manpower_Tracker.html, How_to_use.pdf</td><td>the tracker and this guide</td></tr>
+<tr><td>Data</td><td>manpower_data.csv (daily counts) and cwa_actuals.csv (actuals by area); the tracker saves to these</td></tr>
+<tr><td>Timesheet</td><td>the look-ahead timesheet</td></tr>
+<tr><td>Clearance</td><td>MLE clearance sheets, one per day (MLE clearance update_MonDD.xlsx)</td></tr>
+<tr><td>Schedule</td><td>the RKM schedule; <b>Daily_updates</b> holds the daily electrical update files</td></tr>
+<tr><td>Calendar</td><td>the taskwise manpower calendar and its change log</td></tr>
+<tr><td>Archive</td><td>old versions; the tracker doesn’t use them</td></tr>
+</table>
+<p>Keep files in these folders. If a file is moved or renamed, the tracker asks you to pick it again.</p>
+<h2>Every day</h2>
+<ol>
+<li><b>Press F5</b> in the tracker before entering anything, so you start from the latest saved numbers.</li>
+<li><b>Daily counts:</b> pick the date, enter Day and Night shift count, Orientation, Scheduled off and Sick day for each shift, then <b>Save counts</b>. Past dates can be corrected the same way.</li>
+<li><b>Actual workers per CWA:</b> in "Planned vs actual workers by area", enter the day's workers per CWA and <b>Save actuals</b>.</li>
+<li><b>Daily electrical update:</b> put the day's file (e.g. "Excel for daily update (Nov 22).xlsx") in <b>Schedule\Daily_updates</b>, click <b>Upload daily update…</b> (in the Daily update bar, or at the top of "Planned vs actual workers by area") and pick it. The progress date comes from the "(Nov 22)" in the name; check <b>Progress up to</b> shows the right day. The schedule impact and the planned workers by area then follow that update; only the latest upload counts.</li>
+<li>Read the <b>Daily update check</b> under Schedule impact. It lists activities at 100% without an actual finish, % that went down, comments typed into IDs, new activities, and Harrison work missing from the calendar.</li>
+<li><b>New clearance sheet:</b> save it in <b>Clearance</b> as "MLE clearance update_MonDD.xlsx" and use <b>Connect clearance sheet…</b> to pick it.</li>
+<li><b>PDF for the client:</b> choose the date and click <b>Save daily report (PDF)</b>, then pick "Save as PDF" in the print window.</li>
+</ol>
+
+<h2>Planner changes</h2>
+<p>Under Schedule impact, <b>Planner changes</b> keeps your own decisions on top of every update: <b>Set workers to</b> (changes an activity's daily crew in the schedule and the calendar, and adds it to the calendar if it's missing) or <b>Remove (outdated)</b>. Use <b>Undo</b> to take one back. They are saved inside Manpower_Tracker.html, so the client copy must be linked.</p>
+
+<div class="note"><b>One person updates at a time.</b> If two people save at once, OneDrive makes conflict copies (e.g. "manpower_data-PCNAME.csv") and numbers can go missing. Agree who updates each day. If you see a conflict copy, tell the planner; don't delete it.</div>
+
+<h2>Leave these for the planner</h2>
+<ul>
+<li>Replacing the RKM schedule (a new issue from RKM) or the manpower calendar workbook.</li>
+<li>Editing the Excel files directly. The tracker only reads them.</li>
+<li>Renaming or moving files. If a file is renamed, its Connect button must be used again.</li>
+</ul>
+</body></html>

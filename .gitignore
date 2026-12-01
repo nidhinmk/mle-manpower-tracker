@@ -1,0 +1,14 @@
+# Code only. Project data (worker names, clearance status, client schedules) never goes in this repository.
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.pdf
+*.json
+!package.json
+bkp/
+seed/
+dbcheck/
+_test_*
+.claude/
+~$*
