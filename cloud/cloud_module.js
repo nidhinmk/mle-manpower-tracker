@@ -1,23 +1,56 @@
   // ==CLOUD-START== (cloud build only: Cloud/make_cloud.js inserts this before Start)
   // On claude.ai the data lives in the artifact's shared database, one document per part,
   // instead of CSV files and the copy saved inside the HTML. Uploads use an ordinary file chooser.
-  const CLOUD_DOCS = ['counts', 'cwa', 'clearance', 'schedule', 'calendar', 'update', 'settings'];
-  const CLOUD_ADMIN_DOCS = { schedule: true, calendar: true, settings: true }; // Editors only (matches the db rules)
-  const CLOUD_LABEL = { counts: 'daily counts', cwa: 'CWA actuals', clearance: 'clearance sheet', schedule: 'schedule', calendar: 'calendar', update: 'daily update', settings: 'planner settings' };
+  const CLOUD_DOCS = ['counts', 'cwa', 'clearance', 'schedule', 'calendar', 'update', 'settings', 'alignment'];
+  const CLOUD_ADMIN_DOCS = { schedule: true, calendar: true, settings: true, alignment: true }; // Editors only (matches the db rules)
+  const CLOUD_LABEL = { counts: 'daily counts', cwa: 'CWA actuals', clearance: 'clearance sheet', schedule: 'schedule', calendar: 'calendar', update: 'daily update', settings: 'planner settings', alignment: 'concerns register' };
   const CLOUD_MAX = 250000; // a stored document must stay under 256 KiB
   let cloudDb = null, cloudUser = null, cloudUid = null, cloudWrite = false, cloudAdmin = false, cloudLastErr = '';
   const cloudLoaded = {}, cloudJSON = {}, cloudMeta = {}, cloudQueue = {};
   const cloneData = (d) => JSON.parse(JSON.stringify(d || {}));
+
+  // The master schedule is stored packed (one array per activity, repeated texts stored once) to stay under 256 KiB.
+  const SCH_F = ['id', 'name', 'iwp', 'pct', 'dur', 'start', 'finish', 'float', 'area', 'cwa', 'sub', 'subDesc', 'flags'];
+  const SCH_DICT = { area: 1, cwa: 1, sub: 1, subDesc: 1 };
+  const SCH_BITS = ['startActual', 'finishActual', 'key', 'har', 'vend', 'ms', 'added'];
+  function schPack(s) {
+    if (!s || !s.master) return s;
+    const dict = {}; for (const k in SCH_DICT) dict[k] = [];
+    const rows = s.acts.map((a) => SCH_F.map((k) => {
+      if (k === 'flags') return SCH_BITS.reduce((m, b, i) => m | (a[b] ? 1 << i : 0), 0);
+      const v = a[k];
+      if (SCH_DICT[k]) { if (v == null || v === '') return -1; let i = dict[k].indexOf(v); if (i < 0) { i = dict[k].length; dict[k].push(v); } return i; }
+      return v == null ? null : v;
+    }));
+    return { packed: 1, dataDate: s.dataDate, master: true, file: s.file || '', fields: SCH_F, dict, rows };
+  }
+  function schUnpack(p) {
+    if (!p || !p.packed) return p;
+    const acts = p.rows.map((r) => {
+      const a = {};
+      p.fields.forEach((k, i) => {
+        const v = r[i];
+        if (k === 'flags') { SCH_BITS.forEach((b, j) => { if (v & (1 << j)) a[b] = true; }); return; }
+        if (SCH_DICT[k]) { if (v >= 0) a[k] = p.dict[k][v]; return; }
+        if (v != null) a[k] = v;
+      });
+      if (a.har == null) a.har = false;
+      a.pct = a.pct || 0;
+      return a;
+    });
+    return { dataDate: p.dataDate, acts, master: true, file: p.file };
+  }
 
   function cloudPayload(k) {
     switch (k) {
       case 'counts': return { entries };
       case 'cwa': return { cwaEntries };
       case 'clearance': return { clr: clrLoaded ? clrData : null, clrReadAt, clrHistory };
-      case 'schedule': return { sch: schBase, schReadAt };
+      case 'schedule': return { sch: schPack(schBase), schReadAt };
       case 'calendar': return { cal: calBase, calReadAt };
       case 'update': return { upd: updData, updReadAt, schHistory };
       case 'settings': return { planChanges, hiddenPanes, schOverrides, schShowClient };
+      case 'alignment': return { alignReg };
     }
     return {};
   }
@@ -28,7 +61,7 @@
       case 'clearance':
         if (d.clr && Array.isArray(d.clr.people)) { clrData = d.clr; clrLoaded = true; }
         clrReadAt = d.clrReadAt || ''; clrHistory = Array.isArray(d.clrHistory) ? d.clrHistory : []; break;
-      case 'schedule': schBase = d.sch && Array.isArray(d.sch.acts) ? d.sch : null; schReadAt = d.schReadAt || ''; break;
+      case 'schedule': { const s = schUnpack(d.sch); schBase = s && Array.isArray(s.acts) ? s : null; schReadAt = d.schReadAt || ''; break; }
       case 'calendar': calBase = d.cal && Array.isArray(d.cal.dates) ? d.cal : null; calReadAt = d.calReadAt || ''; break;
       case 'update':
         updData = d.upd && Array.isArray(d.upd.acts) ? d.upd : null; updReadAt = d.updReadAt || '';
@@ -38,6 +71,7 @@
         hiddenPanes = d.hiddenPanes && typeof d.hiddenPanes === 'object' ? d.hiddenPanes : {};
         schOverrides = d.schOverrides && typeof d.schOverrides === 'object' ? d.schOverrides : {};
         schShowClient = !!d.schShowClient; break;
+      case 'alignment': alignReg = d.alignReg && Array.isArray(d.alignReg.items) ? d.alignReg : { items: [] }; regDraft = null; break;
     }
   }
 

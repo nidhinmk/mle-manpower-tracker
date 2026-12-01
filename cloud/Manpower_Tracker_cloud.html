@@ -282,6 +282,27 @@ details ul { margin: 8px 0 0; padding-left: 20px; max-width: 85ch; display: flex
   .wrap { display: none !important; }
   #report { display: block !important; }
 }
+/* Schedule alignment tab */
+.view-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); }
+.view-tab { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; color: var(--muted); cursor: pointer; }
+.view-tab[aria-pressed="true"] { color: var(--fg); border-bottom-color: var(--orange); }
+.view-tab:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+body.view-align .wrap > *:not(.page-head):not(#view-tabs):not(#align):not(#cloud-note):not(.page-foot) { display: none !important; }
+body:not(.view-align) #align { display: none !important; }
+.al-body { display: flex; flex-direction: column; gap: 22px; }
+.al-sub { font-size: 12px; color: var(--muted); }
+.al-table td { vertical-align: top; }
+.al-ms-row.behind td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+.al-ms-row.risk td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.al-drivers { margin: 4px 0 0; padding-left: 16px; font-size: 12px; color: var(--muted); }
+.al-cwa td, .al-cwa th { white-space: nowrap; text-align: right; } .al-cwa td:first-child, .al-cwa th:first-child { text-align: left; }
+.al-total td { font-weight: 700; } .al-table td.bad { color: var(--bad); }
+.reg-table textarea { width: 100%; min-width: 150px; font: inherit; font-size: 13px; }
+.reg-table input[type=number] { width: 70px; }
+.reg-table td, .reg-table th { white-space: normal; text-align: left; }
+.reg-internal td { background: var(--bg); color: var(--muted); }
+.reg-int { display: flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; margin-bottom: 6px; }
+.rp .rp-reg td { white-space: normal; } .rp .rp-reg { font-size: 9px; }
 /* Cloud build */
 #filebar, #selfbar, #cwabar, #client-load { display: none !important; }
 body.cloud-readonly #to-planner, body.cloud-readonly .planner-only { display: none !important; }
@@ -300,6 +321,10 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       <button type="button" class="btn small planner-only" id="to-client">Switch to client view</button>
     </div>
   </header>
+  <nav class="view-tabs" id="view-tabs" aria-label="Views">
+    <button type="button" class="view-tab" id="tab-dash" aria-pressed="true">Dashboard</button>
+    <button type="button" class="view-tab" id="tab-align" aria-pressed="false">Schedule alignment</button>
+  </nav>
 
   <p class="cloud-note" id="cloud-note" hidden></p>
   <div class="filebar planner-only" id="cloudbar">
@@ -677,6 +702,59 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       <div class="missing">
         <span class="missing-title">Days with no CWA actuals since <span id="cwa-miss-from">—</span> <span class="msg muted" id="cwa-miss-count"></span></span>
         <div class="missing-list" id="cwa-miss-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="align" aria-labelledby="al-h" hidden>
+    <div>
+      <h2 id="al-h">Schedule alignment</h2>
+      <p class="card-sub" id="al-asof"></p>
+    </div>
+    <p class="msg muted" id="al-none">Upload the RKM master schedule (the workbook with the sheet "All with Subsys") in the planner view to see how Harrison's work lines up with the construction-complete and Pre-Ops milestones.</p>
+    <div class="al-body" id="al-body" hidden>
+      <div class="kpis">
+        <div class="kpi"><span class="kpi-label">Milestones late</span><span class="kpi-num bad-num" id="al-k-late">—</span><span class="kpi-note" id="al-k-late-note">—</span></div>
+        <div class="kpi"><span class="kpi-label">At risk (3 days float or less)</span><span class="kpi-num" id="al-k-risk">—</span><span class="kpi-note">still achievable, no margin</span></div>
+        <div class="kpi"><span class="kpi-label">On track</span><span class="kpi-num" id="al-k-ok">—</span><span class="kpi-note">more than 3 days float</span></div>
+        <div class="kpi"><span class="kpi-label">Harrison activities open</span><span class="kpi-num" id="al-k-open">—</span><span class="kpi-note" id="al-k-open-note">—</span></div>
+        <div class="kpi"><span class="kpi-label">Peak crew needed</span><span class="kpi-num" id="al-k-peak">—</span><span class="kpi-note" id="al-k-peak-note">—</span></div>
+        <div class="kpi"><span class="kpi-label">Crew short (worst week)</span><span class="kpi-num" id="al-k-short">—</span><span class="kpi-note" id="al-k-short-note">—</span></div>
+      </div>
+      <div>
+        <h3 class="sub-h">Construction-complete and Pre-Ops milestones <span class="msg muted" id="al-ms-count"></span></h3>
+        <p class="card-sub">Milestones still ahead in areas with open Harrison work. Status comes from the schedule's total float: late below 0 days, at risk up to 3 days. Driving activities are Harrison activities in the same area that finish before the milestone with float within 1 day of the milestone's, so they sit on its critical path.</p>
+        <div class="tablewrap"><table class="log al-table"><thead><tr><th>Milestone</th><th>Date</th><th>Float (days)</th><th>Status</th><th>Harrison activities before it</th><th>Last Harrison finish</th><th>Driving activities</th></tr></thead><tbody id="al-ms-body"></tbody></table></div>
+      </div>
+      <div>
+        <h3 class="sub-h">Crew needed each week vs crew available</h3>
+        <ul class="legend"><li><span class="sw" style="background:var(--plan-blue)"></span>Crew needed (week peak)</li><li><span class="sw" style="background:var(--bad)"></span>Week short of crew</li><li><span class="sw line"></span>Crew available</li></ul>
+        <div class="chart" id="al-chart"></div>
+        <p class="card-sub" id="al-mp-note"></p>
+        <details class="sch-details"><summary>Crew needed by CWA, week by week</summary><div class="tablewrap"><table class="log al-table al-cwa"><thead id="al-cwa-head"></thead><tbody id="al-cwa-body"></tbody></table></div></details>
+      </div>
+      <div>
+        <h3 class="sub-h">Concerns and mitigations <span class="msg muted" id="reg-count"></span></h3>
+        <p class="card-sub">Concerns, constraints or discrepancies that could stop Harrison meeting the milestones, with the proposed solution and who owns it. <span id="reg-saved"></span></p>
+        <div class="tablewrap"><table class="log al-table reg-table" id="reg-table"><thead><tr><th>#</th><th>Concern</th><th>Milestone</th><th>Days at risk</th><th>Cause / constraint</th><th>Proposed solution / mitigation</th><th>Owner</th><th>Status</th><th class="reg-edit-col" hidden></th></tr></thead><tbody id="reg-body"></tbody></table></div>
+        <p class="msg muted" id="reg-empty" hidden>No concerns recorded yet.</p>
+        <div class="actions" id="reg-actions" hidden><button type="button" class="btn ghost small" id="reg-add">Add concern</button><button type="button" class="btn small" id="reg-save">Save register</button><span class="msg muted" id="reg-dirty" hidden>Unsaved changes</span></div>
+        <p class="msg" id="reg-msg" hidden></p>
+      </div>
+      <div>
+        <h3 class="sub-h">Vendor-led activities (R-Elec-Vend) <span class="msg muted" id="al-vend-n"></span></h3>
+        <p class="card-sub">Vendor work that Harrison supports. Their dates depend on the vendor; listed apart from Harrison's own scope.</p>
+        <div class="tablewrap"><table class="log al-table"><thead><tr><th>Activity</th><th>Description</th><th>Sub-system</th><th>Start</th><th>Finish</th><th>Float</th><th>% done</th></tr></thead><tbody id="al-vend-body"></tbody></table></div>
+      </div>
+      <div>
+        <h3 class="sub-h">Discrepancies</h3>
+        <p class="card-sub">Where the schedule, the manpower calendar and our own updates don't agree.</p>
+        <details class="sch-details" id="al-d-nocrew" hidden><summary>Open Harrison activities with no crew in the manpower calendar (<span id="al-d-nocrew-n">0</span>)</summary><div class="tablewrap"><table class="log al-table"><thead><tr><th>Activity</th><th>Description</th><th>CWA</th><th>Finish</th><th>Float</th></tr></thead><tbody id="al-d-nocrew-body"></tbody></table></div></details>
+        <details class="sch-details" id="al-d-calonly" hidden><summary>Calendar tasks not in the schedule's Electrical scope (<span id="al-d-calonly-n">0</span>)</summary><div class="tablewrap"><table class="log al-table"><thead><tr><th>Activity</th><th>Description</th><th>CWA</th><th>Finish</th><th>Crew</th></tr></thead><tbody id="al-d-calonly-body"></tbody></table></div></details>
+        <details class="sch-details" id="al-d-late" hidden><summary>Planned to start before the data date, not started (<span id="al-d-late-n">0</span>)</summary><div class="tablewrap"><table class="log al-table"><thead><tr><th>Activity</th><th>Description</th><th>CWA</th><th>Planned start</th><th>Float</th></tr></thead><tbody id="al-d-late-body"></tbody></table></div></details>
+        <details class="sch-details" id="al-d-noiwp" hidden><summary>Open activities with no IWP number (<span id="al-d-noiwp-n">0</span>)</summary><div class="tablewrap"><table class="log al-table"><thead><tr><th>Activity</th><th>Description</th><th>CWA</th><th>Finish</th><th>Float</th></tr></thead><tbody id="al-d-noiwp-body"></tbody></table></div></details>
+        <details class="sch-details" id="al-d-noact" hidden><summary>100% complete with no actual finish (<span id="al-d-noact-n">0</span>)</summary><div class="tablewrap"><table class="log al-table"><thead><tr><th>Activity</th><th>Description</th><th>CWA</th><th>Finish</th><th>% done</th></tr></thead><tbody id="al-d-noact-body"></tbody></table></div></details>
+        <details class="sch-details" id="al-d-pct" hidden><summary>% complete differs from our daily update by 10 points or more (<span id="al-d-pct-n">0</span>)</summary><div class="tablewrap"><table class="log al-table"><thead><tr><th>Activity</th><th>Description</th><th>CWA</th><th>RKM</th><th>Daily update</th></tr></thead><tbody id="al-d-pct-body"></tbody></table></div></details>
       </div>
     </div>
   </section>
@@ -1093,7 +1171,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
     for (const [k, , re] of CAUSES) if (re.test(note || '')) return k;
     return '';
   }
-  async function parseSchedule(buf) {
+  async function parseSchedule(buf, fileName) {
     const files = await unzipEntries(buf, (n) => n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/[^/]+\.xml$/.test(n));
     const ss = [];
     for (const m of (files['xl/sharedStrings.xml'] || '').matchAll(/<si>([\s\S]*?)<\/si>/g)) {
@@ -1101,7 +1179,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
     }
     const wb = files['xl/workbook.xml'] || '', rels = files['xl/_rels/workbook.xml.rels'] || '';
     const tags = [...wb.matchAll(/<sheet\b[^>]*>/g)].map((x) => x[0]);
-    const sheetTag = tags.find((t) => /\bname="Elec"/.test(t)) || tags[0];
+    const sheetTag = tags.find((t) => /\bname="Elec"/.test(t)) || tags.find((t) => /\bname="All with Subsys/i.test(t)) || tags[0];
     if (!sheetTag) throw new Error('The workbook has no sheets.');
     const rid = (sheetTag.match(/r:id="([^"]+)"/) || [])[1];
     const relTag = [...rels.matchAll(/<Relationship\b[^>]*>/g)].map((x) => x[0]).find((t) => t.includes('Id="' + rid + '"'));
@@ -1133,6 +1211,10 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       const h = cell.v.toLowerCase();
       if (/^activity id/.test(h)) col.id = c;
       else if (/% complete/.test(h)) col.pct = c;
+      else if (/^resource/.test(h)) col.res = c;
+      else if (/^sub-?system descr/.test(h)) col.subDesc = c;
+      else if (/^sub-?system/.test(h)) col.sub = c;
+      else if (/^duration/.test(h)) col.dur = c;
       else if (/schedule|activity name|description/.test(h)) col.name = c;
       else if (/iwp/.test(h)) col.iwp = c;
       else if (/original duration/.test(h)) col.dur = c;
@@ -1154,6 +1236,9 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       }
       if (dataDate) break;
     }
+    // RKM master schedule files carry the update in the name: …-U261130 = Nov 30, 2026.
+    if (!dataDate) { const m = String(fileName || '').match(/-U(\d{2})(\d{2})(\d{2})\b/); if (m) dataDate = '20' + m[1] + '-' + m[2] + '-' + m[3]; }
+    const master = !!col.res;
     const get = (row, k) => (col[k] && row[col[k]] ? row[col[k]] : null);
     const num = (row, k) => { const c = get(row, k); const n = c ? Number(c.v) : NaN; return isNaN(n) ? null : n; };
     const acts = [];
@@ -1176,7 +1261,12 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       const s = get(row, 'start'), f = get(row, 'finish');
       const start = s ? schedDate(s.v, s.isText) : null, finish = f ? schedDate(f.v, f.isText) : null;
       const notes = get(row, 'notes') ? get(row, 'notes').v.trim() : '';
-      acts.push({
+      const res = get(row, 'res') ? get(row, 'res').v.trim() : '';
+      const har = /(^|[,\s])R-ELEC/i.test(res), vend = /R-Elec-Vend/i.test(res);
+      const ms = num(row, 'dur') === 0 && /milestone|ready for|complete|start-up|\bMC\b/i.test(get(row, 'name') ? get(row, 'name').v : '');
+      // Master schedule: keep Harrison's (R-ELEC) activities, milestones and key dates only, to stay small.
+      if (master && !har && !ms && !inKey) continue;
+      const act = ({
         id, row: rowNum, name: get(row, 'name') ? get(row, 'name').v.trim() : '',
         iwp: get(row, 'iwp') ? get(row, 'iwp').v.trim() : '',
         pct: num(row, 'pct') || 0, dur: num(row, 'dur'), workers: num(row, 'workers') || 0,
@@ -1185,8 +1275,17 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
         float: num(row, 'float'), notes, key: inKey, area: inKey ? 'Project key milestones' : area, cwa,
         cause: noteCause(notes)
       });
+      if (master) {
+        act.har = har; if (vend) act.vend = true; if (ms) act.ms = true;
+        if (get(row, 'sub')) act.sub = get(row, 'sub').v.trim();
+        if (get(row, 'subDesc')) act.subDesc = get(row, 'subDesc').v.trim();
+        for (const k of ['notes', 'cause', 'workers', 'row']) delete act[k];
+        for (const k of Object.keys(act)) if (act[k] === '' || act[k] === false || act[k] == null) delete act[k];
+        act.pct = act.pct || 0; act.har = har;
+      }
+      acts.push(act);
     }
-    return { dataDate, acts };
+    return master ? { dataDate, acts, master: true, file: String(fileName || '') } : { dataDate, acts };
   }
   // ==SCHEDULE-PARSER-END==
 
@@ -1320,6 +1419,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
   let updLive = false;
   let updData = null;       // { file, lastModified, asOf, dataDate, acts }
   let updReadAt = '';
+  let alignReg = { items: [] }; // concerns and mitigations register (Schedule alignment tab)
   let planChanges = [];     // [{ id, kind: 'workers'|'remove', workers, note, at }] planner's own changes, kept with the tracker
   let calBase = null;       // calendar as read (with its task rows)
   let hiddenPanes = {};     // { chart|clearance|schedule|calendar: true } panes hidden from the dashboard and the PDF
@@ -1502,6 +1602,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       if (s.cal && Array.isArray(s.cal.dates)) { calBase = s.cal; calReadAt = s.calReadAt || ''; }
       if (s.upd && Array.isArray(s.upd.acts)) { updData = s.upd; updReadAt = s.updReadAt || ''; }
       if (Array.isArray(s.planChanges)) planChanges = s.planChanges;
+      if (s.alignReg && Array.isArray(s.alignReg.items)) alignReg = s.alignReg;
       if (s.hiddenPanes && typeof s.hiddenPanes === 'object') hiddenPanes = s.hiddenPanes;
       if (s.cwaEntries && typeof s.cwaEntries === 'object') cwaEntries = s.cwaEntries;
       if (s.schOverrides && typeof s.schOverrides === 'object') schOverrides = s.schOverrides;
@@ -1520,7 +1621,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
     const a = text.indexOf(SNAP_OPEN);
     const b = a < 0 ? -1 : text.indexOf(SNAP_CLOSE, a);
     if (a < 0 || b < 0) throw new Error('That file is not the tracker page. Link Manpower_Tracker.html.');
-    const snap = { savedAt: new Date().toISOString(), entries, clr: clrLoaded ? clrData : null, clrReadAt, clrHistory, sch: schBase, schReadAt, schHistory, schOverrides, schShowClient, cal: calBase, calReadAt, cwaEntries, upd: updData, updReadAt, planChanges, hiddenPanes };
+    const snap = { savedAt: new Date().toISOString(), entries, clr: clrLoaded ? clrData : null, clrReadAt, clrHistory, sch: schBase, schReadAt, schHistory, schOverrides, schShowClient, cal: calBase, calReadAt, cwaEntries, upd: updData, updReadAt, planChanges, hiddenPanes, alignReg };
     const json = JSON.stringify(snap).replace(/</g, '\\u003c');
     const w = await selfHandle.createWritable();
     try { await w.write(text.slice(0, a + SNAP_OPEN.length) + json + text.slice(b)); await w.close(); }
@@ -1820,7 +1921,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
     if (!(await schPermission(ask))) { schLive = false; updateSchBar(); return; }
     try {
       const f = await schHandle.getFile();
-      schBase = await parseSchedule(await f.arrayBuffer());
+      schBase = await parseSchedule(await f.arrayBuffer(), f.name);
       schLive = true;
       schReadAt = new Date().toISOString();
       // Keep each update's key milestone dates, for the date-change table.
@@ -1941,7 +2042,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       const seen = new Set();
       for (const a of sch.acts) {
         const k = normId(a.id);
-        if (seen.has(k) || !(a.workers > 0) || a.pct >= 1 || !a.start || !a.finish || !/(^|[\/\s])HAR\b/i.test(a.name)) continue;
+        if (seen.has(k) || !(a.workers > 0) || a.pct >= 1 || !a.start || !a.finish || !(a.har != null ? a.har : /(^|[\/\s])HAR\b/i.test(a.name))) continue;
         if (a.finish.slice(0, 10) < sch.dataDate || a.start.slice(0, 10) > to) continue;
         if (!cal.inCal.has(k) && !(cal.tasksEff || []).some((t) => normId(t.id) === k)) { seen.add(k); out.notInCal.push(a); }
       }
@@ -1953,6 +2054,11 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
   // ==EFFECTIVE-END==
   function buildEffective() {
     schData = effSchedule(schBase, updData, planChanges);
+    if (schData && schBase && schBase.master && calBase && Array.isArray(calBase.tasks)) {
+      const crew = new Map(); for (const t of calBase.tasks) crew.set(normId(t.id), t.crew);
+      const set = new Set((planChanges || []).filter((c) => c.kind === 'workers').map((c) => c.id));
+      for (const a of schData.acts) { const k = normId(a.id); if (!set.has(k) && crew.has(k)) { a.workers = crew.get(k); a.inCal = true; } }
+    }
     calData = effCalendar(calBase, schData, planChanges);
   }
   // Key milestone dates of the update, for the date-change table.
@@ -2035,7 +2141,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
     $('updbar').classList.toggle('attention', !!updHandle && !updLive);
   }
 
-  const isHarrison = (a) => /(^|[\/\s])HAR\b/i.test(a.name);
+  const isHarrison = (a) => (a.har != null ? !!a.har : /(^|[\/\s])HAR\b/i.test(a.name));
   // Crew the schedule needs on a date: "No. of Workers" of Harrison activities running that day.
   // A 100% complete activity stops counting from the schedule's data date (its past days still count).
   function crewNeeded(date) {
@@ -2490,6 +2596,294 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
     renderCwaForm(false);
   }
 
+  // ==ALIGN-START==
+  // Schedule alignment: Harrison's scope in the RKM master schedule against its construction-complete and
+  // Pre-Ops milestones, the crew it needs week by week against the crew we have, discrepancies, vendor-led
+  // work, and a register of concerns and mitigations kept with the tracker.
+  const AL_MARGIN = 3;                       // days of float below which a milestone is "at risk"
+  const areaCode = (id) => (String(id).match(/^R-\d+-([0-9A-Z]+)-/i) || [])[1] || '';
+  const alDay = (iso) => (iso ? String(iso).slice(0, 10) : '');
+  const alDone = (a) => a.pct >= 1 || a.finishActual;
+  const alDate = (a) => alDay(a.finish || a.start);
+  function alStatus(f) {
+    if (f == null) return ['Not stated', 'none'];
+    if (f < 0) return ['Late ' + fmt(Math.round(-f * 10) / 10) + ' d', 'behind'];
+    if (f <= AL_MARGIN) return ['At risk', 'risk'];
+    return ['On track', 'ontrack'];
+  }
+  const weekStart = (iso) => { const d = new Date(toUTC(iso)); const wd = (d.getUTCDay() + 6) % 7; return addDays(iso, -wd); };
+
+  function alignCompute() {
+    if (!schData || !schBase || !schBase.master) return null;
+    const dd = schData.dataDate || today();
+    const acts = schData.acts;
+    const work = acts.filter((a) => a.har && !a.ms);
+    const own = work.filter((a) => !a.vend), vend = work.filter((a) => a.vend);
+    const open = (a) => !alDone(a);
+    const ownOpen = own.filter(open);
+    const byArea = new Map();
+    for (const a of ownOpen) { const k = areaCode(a.id); if (!byArea.has(k)) byArea.set(k, []); byArea.get(k).push(a); }
+
+    // Milestones still ahead, in areas with open Harrison work (or Harrison's own milestones).
+    const seen = new Set(), ms = [];
+    for (const m of acts) {
+      if (!m.ms || alDone(m) || seen.has(m.id)) continue;
+      const date = alDate(m); if (!date || date < dd) continue;
+      const area = areaCode(m.id), list = byArea.get(area) || [];
+      if (!list.length && !m.har) continue;
+      seen.add(m.id);
+      const before = list.filter((a) => alDate(a) && alDate(a) <= date);
+      const drivers = m.float == null ? [] : before.filter((a) => a.float != null && a.float <= m.float + 1);
+      const lastFin = before.reduce((x, a) => (alDate(a) > x ? alDate(a) : x), '');
+      const [label, cls] = alStatus(m.float);
+      ms.push({ id: m.id, name: m.name, date, float: m.float, area, cwa: m.cwa || '', label, cls, harMs: !!m.har,
+        before: before.length, drivers, lastFin, margin: lastFin ? daysBetween(lastFin, date) : null });
+    }
+    const rank = { behind: 0, risk: 1, none: 2, ontrack: 3 };
+    ms.sort((a, b) => rank[a.cls] - rank[b.cls] || (a.cls === 'behind' ? a.float - b.float : 0) || (a.date < b.date ? -1 : 1));
+
+    // Crew needed each day (calendar crews on the schedule's dates) against crew available.
+    const D = daily(), last = D.length ? D[D.length - 1] : null;
+    const base = last ? last.bog : 0, baseDate = last ? last.date : dd;
+    const joiners = clrLoaded ? clrData.people.filter((p) => p.letter && p.orientation && p.orientation > baseDate).map((p) => p.orientation) : [];
+    const lastFin = ownOpen.reduce((x, a) => (alDate(a) > x ? alDate(a) : x), dd);
+    const from = weekStart(dd > today() ? dd : today());
+    let to = addDays(weekStart(lastFin), 6);
+    if (to > addDays(from, 7 * 18 - 1)) to = addDays(from, 7 * 18 - 1);
+    const crewActs = work.filter((a) => open(a) && a.workers > 0 && a.start && a.finish);
+    const weeks = [], cwaNeed = new Map();
+    for (let w = from; w <= to; w = addDays(w, 7)) {
+      let peak = 0, sum = 0, n = 0, avail = 0;
+      const byCwa = new Map();
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(w, i);
+        if (d < dd) continue;
+        let need = 0; const dc = new Map();
+        for (const a of crewActs) if (alDay(a.start) <= d && d <= alDay(a.finish)) { need += a.workers; const k = a.cwa || 'Other'; dc.set(k, (dc.get(k) || 0) + a.workers); }
+        for (const [k, v] of dc) byCwa.set(k, Math.max(byCwa.get(k) || 0, v));
+        peak = Math.max(peak, need); sum += need; n++;
+        avail = Math.max(avail, base + joiners.filter((o) => o <= d).length);
+      }
+      if (!n) continue;
+      weeks.push({ w, peak: Math.round(peak), avg: Math.round(sum / n), avail, gap: avail - Math.round(peak) });
+      for (const [k, v] of byCwa) { if (!cwaNeed.has(k)) cwaNeed.set(k, {}); cwaNeed.get(k)[w] = Math.round(v); }
+    }
+
+    // Discrepancies between the schedule, the calendar and our own updates.
+    const live = (a) => open(a) && alDate(a) >= dd;
+    const calIds = new Set((calBase && calBase.tasks ? calBase.tasks : []).map((t) => normId(t.id)));
+    const schIds = new Set(work.map((a) => normId(a.id)));
+    const um = new Map(); if (updData) for (const u of updData.acts) um.set(normId(u.id), u);
+    const disc = {
+      noCrew: own.filter((a) => live(a) && !(a.workers > 0)),
+      calOnly: (calBase && calBase.tasks ? calBase.tasks : []).filter((t) => t.finish >= dd && !schIds.has(normId(t.id))),
+      lateStart: own.filter((a) => a.pct === 0 && !a.startActual && a.start && alDay(a.start) < dd),
+      noIwp: own.filter((a) => live(a) && !a.iwp),
+      // RKM's master export writes most actual finishes as plain dates, so this check only applies to the older Elec sheet.
+      doneNoActual: schBase.master ? [] : own.filter((a) => a.pct >= 1 && !a.finishActual),
+      pctDiff: updData && updData.dataDate >= dd ? own.filter((a) => { const u = um.get(normId(a.id)); return u && Math.abs((u.pct || 0) - (a.pct || 0)) >= 0.1; }).map((a) => ({ a, u: um.get(normId(a.id)) })) : [],
+    };
+    const tally = { late: ms.filter((m) => m.cls === 'behind').length, risk: ms.filter((m) => m.cls === 'risk').length, ok: ms.filter((m) => m.cls === 'ontrack').length };
+    const worst = ms.reduce((x, m) => (m.float != null && m.float < x ? m.float : x), 0);
+    const short = weeks.filter((w) => w.gap < 0);
+    const maxShort = short.reduce((x, w) => Math.min(x, w.gap), 0);
+    return { dd, file: schBase.file || '', ms, tally, worst, weeks, cwaNeed, base, baseDate, joiners: joiners.length, disc,
+      vend: vend.filter(open).sort((a, b) => (alDate(a) < alDate(b) ? -1 : 1)),
+      counts: { work: own.length, done: own.filter(alDone).length, open: ownOpen.length, neg: ownOpen.filter((a) => a.float != null && a.float < 0).length, vend: vend.length },
+      short, maxShort };
+  }
+
+  // Register of concerns and mitigations (kept with the tracker; Editors change it, the client reads it).
+  const REG_OWNERS = ['Harrison', 'RKM', 'HVC', 'Vendor'];
+  const REG_STATUS = ['Open', 'In progress', 'Closed'];
+  const canEditReg = () => document.body.classList.contains('planner') && (typeof CLOUD === 'undefined' || !CLOUD || cloudAdmin);
+  let regDraft = null;   // rows being edited, not yet saved
+  function regRows() { return (alignReg && Array.isArray(alignReg.items) ? alignReg.items : []); }
+  function regMsg(text, cls) { const p = $('reg-msg'); p.textContent = text; p.className = 'msg ' + (cls || ''); p.hidden = !text; }
+  function renderRegister() {
+    const edit = canEditReg();
+    const planner = document.body.classList.contains('planner');
+    const rows = edit ? (regDraft || (regDraft = JSON.parse(JSON.stringify(regRows())))) : regRows().filter((r) => planner || !r.internal);
+    const tb = $('reg-body'); tb.replaceChildren();
+    show('reg-actions', edit);
+    $('reg-table').classList.toggle('editing', edit);
+    rows.forEach((r, i) => {
+      const tr = tb.insertRow();
+      if (r.internal) tr.classList.add('reg-internal');
+      const cell = (k, opts) => {
+        const td = tr.insertCell();
+        if (!edit) {
+          td.textContent = (k === 'risk' ? (r[k] ? r[k] + ' d' : '—') : r[k] || '—');
+          if (k === 'status') { td.textContent = ''; const s = document.createElement('span'); s.className = 'pill ' + (r.status === 'Closed' ? 'ontrack' : r.status === 'In progress' ? 'risk' : 'behind'); s.textContent = r.status || 'Open'; td.appendChild(s); }
+          return;
+        }
+        let el;
+        if (opts) { el = document.createElement('select'); for (const o of opts) el.appendChild(new Option(o, o)); el.value = r[k] || opts[0]; }
+        else if (k === 'risk') { el = document.createElement('input'); el.type = 'number'; el.step = '0.5'; el.min = '0'; el.value = r[k] == null ? '' : r[k]; }
+        else { el = document.createElement('textarea'); el.rows = k === 'cause' || k === 'action' ? 4 : 2; el.value = r[k] || ''; }
+        el.id = 'reg-' + k + '-' + i; el.setAttribute('aria-label', k + ', row ' + (i + 1));
+        el.addEventListener('input', () => { r[k] = k === 'risk' ? (el.value === '' ? null : Number(el.value)) : el.value; show('reg-dirty'); });
+        el.addEventListener('change', () => { r[k] = k === 'risk' ? (el.value === '' ? null : Number(el.value)) : el.value; show('reg-dirty'); });
+        td.appendChild(el);
+      };
+      tr.insertCell().textContent = String(i + 1);
+      cell('concern'); cell('ms'); cell('risk'); cell('cause'); cell('action'); cell('owner', REG_OWNERS); cell('status', REG_STATUS);
+      if (edit) {
+        const td = tr.insertCell();
+        const lab = document.createElement('label'); lab.className = 'reg-int';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!r.internal; cb.id = 'reg-internal-' + i;
+        cb.addEventListener('change', () => { r.internal = cb.checked; tr.classList.toggle('reg-internal', cb.checked); show('reg-dirty'); });
+        lab.append(cb, document.createTextNode(' Internal'));
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'btn ghost small danger'; del.textContent = 'Remove';
+        del.addEventListener('click', () => { regDraft.splice(i, 1); show('reg-dirty'); renderRegister(); });
+        td.append(lab, del);
+      }
+    });
+    show('reg-empty', !rows.length);
+    setText('reg-count', rows.length ? '· ' + rows.length : '');
+    setText('reg-saved', alignReg && alignReg.savedAt ? 'Last saved ' + stamp(alignReg.savedAt) : '');
+    for (const th of document.querySelectorAll('#reg-table .reg-edit-col')) th.hidden = !edit;
+  }
+  async function saveRegister() {
+    if (!regDraft) return;
+    const items = regDraft.filter((r) => (r.concern || '').trim() || (r.action || '').trim());
+    const prev = alignReg;
+    alignReg = { items, savedAt: new Date().toISOString() };
+    let saved = false;
+    try { saved = (!!selfHandle || (typeof CLOUD !== 'undefined' && CLOUD)) && (await writeSnapshot(true)); } catch (e) {}
+    if (saved) { regDraft = null; show('reg-dirty', false); regMsg('Register saved.', 'ok'); }
+    else { alignReg = prev; regMsg((typeof CLOUD !== 'undefined' && CLOUD ? "The register wasn't saved. " + (cloudLastErr || '') : "The register wasn't saved: link the client copy (Manpower_Tracker.html) in the bar above so it is kept."), 'bad'); }
+    renderRegister();
+  }
+
+  function alTable(tbId, rows, cols) {
+    const tb = $(tbId); tb.replaceChildren();
+    for (const r of rows) { const tr = tb.insertRow(); for (const c of cols) { const td = tr.insertCell(); const v = c(r); if (v instanceof Node) td.appendChild(v); else td.textContent = v == null || v === '' ? '—' : String(v); } }
+  }
+  const alPill = (text, cls) => { const s = document.createElement('span'); s.className = 'pill ' + cls; s.textContent = text; return s; };
+  const fl = (v) => (v == null ? '—' : fmt(Math.round(v * 10) / 10));
+
+  function renderAlign() {
+    const A = alignCompute();
+    show('align', !!A || document.body.classList.contains('view-align'));
+    show('al-none', !A); show('al-body', !!A);
+    if (!A) return;
+    setText('al-asof', 'RKM schedule ' + (A.file ? '"' + A.file + '" · ' : '') + 'data date ' + fullDate(A.dd) + '. Harrison scope = activities with an R-ELEC resource; vendor-led (R-Elec-Vend) listed separately.');
+    // Headline tiles
+    setText('al-k-late', fmt(A.tally.late)); setText('al-k-late-note', A.tally.late ? 'worst ' + fl(-A.worst) + ' days behind' : 'none behind');
+    setText('al-k-risk', fmt(A.tally.risk)); setText('al-k-ok', fmt(A.tally.ok));
+    setText('al-k-open', fmt(A.counts.open)); setText('al-k-open-note', fmt(A.counts.done) + ' of ' + fmt(A.counts.work) + ' done · ' + fmt(A.counts.neg) + ' with negative float');
+    const pk = A.weeks.reduce((x, w) => (w.peak > x.peak ? w : x), { peak: 0 });
+    setText('al-k-peak', fmt(pk.peak)); setText('al-k-peak-note', pk.w ? 'week of ' + shortDate(pk.w) + ' · ' + fmt(pk.avail) + ' available' : '—');
+    setText('al-k-short', A.short.length ? sfmt(A.maxShort) : '0');
+    setText('al-k-short-note', A.short.length ? A.short.length + ' week' + (A.short.length === 1 ? '' : 's') + ' short of crew' : 'enough crew every week');
+    $('al-k-short').classList.toggle('bad-num', A.short.length > 0);
+    // Milestones
+    const tb = $('al-ms-body'); tb.replaceChildren();
+    for (const m of A.ms) {
+      const tr = tb.insertRow(); tr.className = 'al-ms-row ' + m.cls;
+      const nm = tr.insertCell(); nm.textContent = m.name;
+      const sub = document.createElement('div'); sub.className = 'al-sub'; sub.textContent = m.id + (m.harMs ? ' · Harrison milestone' : ''); nm.appendChild(sub);
+      tr.insertCell().textContent = shortDate(m.date);
+      tr.insertCell().textContent = fl(m.float);
+      tr.insertCell().appendChild(alPill(m.label, m.cls));
+      tr.insertCell().textContent = m.before ? fmt(m.before) : '—';
+      tr.insertCell().textContent = m.lastFin ? shortDate(m.lastFin) : '—';
+      const dv = tr.insertCell();
+      if (m.drivers.length) {
+        const d = document.createElement('details'); const s = document.createElement('summary'); s.textContent = m.drivers.length + ' driving';
+        const ul = document.createElement('ul'); ul.className = 'al-drivers';
+        for (const a of m.drivers.slice(0, 12)) { const li = document.createElement('li'); li.textContent = a.id + ' · ' + a.name + ' · ' + shortDate(alDate(a)) + ' · float ' + fl(a.float) + ' · ' + Math.round((a.pct || 0) * 100) + '%'; ul.appendChild(li); }
+        if (m.drivers.length > 12) { const li = document.createElement('li'); li.textContent = '+ ' + (m.drivers.length - 12) + ' more'; ul.appendChild(li); }
+        d.append(s, ul); dv.appendChild(d);
+      } else dv.textContent = m.before ? 'not driving' : '—';
+    }
+    setText('al-ms-count', '· ' + A.ms.length);
+    // Manpower
+    buildAlignChart($('al-chart'), A, {});
+    setText('al-mp-note', 'Needed = daily crew from the manpower calendar on the schedule\'s dates, open Harrison and vendor-support activities (week peak). Available = ' + fmt(A.base) + ' on site (' + shortDate(A.baseDate) + ') plus people booked to start on their orientation date (' + fmt(A.joiners) + ').' + (A.disc.noCrew.length ? ' ' + A.disc.noCrew.length + ' open activities have no crew in the calendar and are not counted.' : ''));
+    const head = $('al-cwa-head'); head.replaceChildren(); const hr = head.insertRow();
+    const th = (t) => { const c = document.createElement('th'); c.textContent = t; hr.appendChild(c); };
+    th('CWA (week peak)'); for (const w of A.weeks) th(shortDate(w.w));
+    const cb = $('al-cwa-body'); cb.replaceChildren();
+    for (const [k, v] of [...A.cwaNeed.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const tr = cb.insertRow(); tr.insertCell().textContent = k;
+      for (const w of A.weeks) tr.insertCell().textContent = v[w.w] ? fmt(v[w.w]) : '';
+    }
+    const tt = cb.insertRow(); tt.className = 'al-total'; tt.insertCell().textContent = 'All (needed / available)';
+    for (const w of A.weeks) { const td = tt.insertCell(); td.textContent = fmt(w.peak) + ' / ' + fmt(w.avail); if (w.gap < 0) td.className = 'bad'; }
+    // Discrepancies
+    const dl = [
+      ['al-d-nocrew', A.disc.noCrew, (a) => [a.id, a.name, a.cwa || '', shortDate(alDate(a)), fl(a.float)]],
+      ['al-d-calonly', A.disc.calOnly, (t) => [t.id, t.desc, t.cwa, shortDate(t.finish), fmt(t.crew)]],
+      ['al-d-late', A.disc.lateStart, (a) => [a.id, a.name, a.cwa || '', shortDate(alDay(a.start)), fl(a.float)]],
+      ['al-d-noiwp', A.disc.noIwp, (a) => [a.id, a.name, a.cwa || '', shortDate(alDate(a)), fl(a.float)]],
+      ['al-d-noact', A.disc.doneNoActual, (a) => [a.id, a.name, a.cwa || '', shortDate(alDate(a)), '100%']],
+      ['al-d-pct', A.disc.pctDiff, (x) => [x.a.id, x.a.name, x.a.cwa || '', Math.round(x.a.pct * 100) + '% (RKM)', Math.round((x.u.pct || 0) * 100) + '% (daily update)']],
+    ];
+    for (const [id, list, f] of dl) { setText(id + '-n', fmt(list.length)); alTable(id + '-body', list.slice(0, 200), [0, 1, 2, 3, 4].map((i) => (r) => f(r)[i])); show(id, list.length > 0); }
+    // Vendor-led
+    alTable('al-vend-body', A.vend, [(a) => a.id, (a) => a.name, (a) => a.subDesc || a.cwa || '', (a) => (a.start ? shortDate(alDay(a.start)) : '—'), (a) => shortDate(alDate(a)), (a) => fl(a.float), (a) => Math.round((a.pct || 0) * 100) + '%']);
+    setText('al-vend-n', '· ' + A.vend.length + ' open');
+    renderRegister();
+  }
+
+  // Weekly bars: crew needed (week peak) with the crew available as a line.
+  function buildAlignChart(el, A, opts) {
+    const W = opts.width || Math.max(640, el.clientWidth || 900), H = opts.height || 300;
+    const m = { t: 24, r: 16, b: 40, l: 44 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const max = niceMax(Math.max(10, ...A.weeks.map((w) => Math.max(w.peak, w.avail))) * 1.1);
+    const y = (v) => m.t + ih - (v / max) * ih, bw = iw / Math.max(1, A.weeks.length);
+    let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Crew needed each week against crew available">';
+    for (let v = 0; v <= max; v += max / 4) s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--grid)"/><text x="' + (m.l - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + fmt(Math.round(v)) + '</text>';
+    A.weeks.forEach((w, i) => {
+      const x = m.l + i * bw;
+      s += '<rect x="' + (x + bw * 0.18) + '" y="' + y(w.peak) + '" width="' + bw * 0.64 + '" height="' + (m.t + ih - y(w.peak)) + '" fill="' + (w.gap < 0 ? 'var(--bad)' : 'var(--plan-blue)') + '" rx="2"><title>Week of ' + esc(shortDate(w.w)) + ': needs ' + w.peak + ', available ' + w.avail + '</title></rect>';
+      s += '<text class="total" x="' + (x + bw / 2) + '" y="' + (y(w.peak) - 5) + '" text-anchor="middle">' + fmt(w.peak) + '</text>';
+      s += '<text x="' + (x + bw / 2) + '" y="' + (H - m.b + 16) + '" text-anchor="middle">' + esc(shortDate(w.w)) + '</text>';
+    });
+    const pts = A.weeks.map((w, i) => (m.l + i * bw + bw / 2) + ',' + y(w.avail)).join(' ');
+    s += '<polyline points="' + pts + '" fill="none" stroke="var(--fg)" stroke-width="2" stroke-dasharray="6 4"/>';
+    A.weeks.forEach((w, i) => { s += '<circle cx="' + (m.l + i * bw + bw / 2) + '" cy="' + y(w.avail) + '" r="3.5" fill="var(--fg)"/>'; });
+    if (A.weeks.length) { const lw = A.weeks[A.weeks.length - 1]; s += '<text class="plan-lbl" x="' + (m.l + (A.weeks.length - 1) * bw + bw / 2) + '" y="' + (y(lw.avail) - 8) + '" text-anchor="end">Available ' + fmt(lw.avail) + '</text>'; }
+    s += '<text x="' + m.l + '" y="' + (H - 6) + '">Week starting (Monday)</text></svg>';
+    el.innerHTML = s;
+  }
+
+  // Report pages (added to the daily PDF when the pane is shown).
+  function alignReportPages(date) {
+    const A = alignCompute(); if (!A || paneOff('align')) return '';
+    const tileA = (label, v, note, cls) => '<div class="rp-tile' + (cls ? ' ' + cls : '') + '"><div class="lbl">' + label + '</div><div class="num">' + v + '</div><div class="note">' + note + '</div></div>';
+    let h = '<div class="rp-page2">';
+    h += '<div class="rp-head"><div><div class="rp-proj">' + esc(PROJECT) + '</div><h1 class="rp-title">Schedule alignment</h1></div>';
+    h += '<div class="rp-meta">Report date: <b>' + esc(fullDate(date)) + '</b><br>RKM schedule data date ' + esc(fullDate(A.dd)) + '<br>Harrison scope: R-ELEC activities · vendor-led listed separately</div></div>';
+    h += '<div class="rp-tiles rp-clr">';
+    h += tileA('Milestones late', fmt(A.tally.late), A.tally.late ? 'worst ' + fl(-A.worst) + ' days' : 'none', A.tally.late ? 'short' : '');
+    h += tileA('At risk (≤ ' + AL_MARGIN + ' d float)', fmt(A.tally.risk), 'still achievable');
+    h += tileA('On track', fmt(A.tally.ok), 'more than ' + AL_MARGIN + ' days float');
+    h += tileA('Harrison activities open', fmt(A.counts.open), fmt(A.counts.neg) + ' with negative float');
+    h += '</div>';
+    h += '<div class="rp-sec"><h3>Crew needed each week (bars, red = short of crew) vs crew available (dashed line)</h3><span class="rp-meta">Available: ' + fmt(A.base) + ' on site + ' + fmt(A.joiners) + ' booked to start</span></div>';
+    h += '<div class="chart" id="rp-align-chart"></div>';
+    const rows = A.ms.slice(0, 14);
+    h += '<table class="rp-clr-table"><thead><tr><th>Milestone</th><th>Date</th><th>Float</th><th>Status</th><th>Harrison activities before it</th><th>Last Harrison finish</th><th>Driving</th></tr></thead><tbody>';
+    for (const m of rows) h += '<tr><td>' + esc(m.name) + '</td><td>' + esc(shortDate(m.date)) + '</td><td>' + esc(fl(m.float)) + '</td><td><span class="pill ' + m.cls + '">' + esc(m.label) + '</span></td><td>' + (m.before ? fmt(m.before) : '—') + '</td><td>' + (m.lastFin ? esc(shortDate(m.lastFin)) : '—') + '</td><td>' + (m.drivers.length ? fmt(m.drivers.length) : '—') + '</td></tr>';
+    h += '</tbody></table>';
+    if (A.ms.length > rows.length) h += '<p class="rp-key">The ' + rows.length + ' most critical of ' + A.ms.length + ' milestones. The full list is in the tracker\'s Schedule alignment tab.</p>';
+    h += '</div>';
+    // Page 2: the register
+    const reg = regRows().filter((r) => !r.internal);
+    h += '<div class="rp-page2">';
+    h += '<div class="rp-head"><div><div class="rp-proj">' + esc(PROJECT) + '</div><h1 class="rp-title">Concerns and mitigations</h1></div>';
+    h += '<div class="rp-meta">Report date: <b>' + esc(fullDate(date)) + '</b><br>Concerns, constraints and discrepancies that could affect Harrison\'s milestones</div></div>';
+    h += '<table class="rp-clr-table rp-reg"><thead><tr><th>#</th><th>Concern</th><th>Milestone</th><th>Days at risk</th><th>Cause / constraint</th><th>Proposed solution / mitigation</th><th>Owner</th><th>Status</th></tr></thead><tbody>';
+    reg.forEach((r, i) => { h += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.concern || '') + '</td><td>' + esc(r.ms || '') + '</td><td>' + (r.risk ? esc(String(r.risk)) : '—') + '</td><td>' + esc(r.cause || '') + '</td><td>' + esc(r.action || '') + '</td><td>' + esc(r.owner || '') + '</td><td>' + esc(r.status || 'Open') + '</td></tr>'; });
+    if (!reg.length) h += '<tr><td colspan="8">No concerns recorded.</td></tr>';
+    h += '</tbody></table></div>';
+    return h;
+  }
+  // ==ALIGN-END==
+
   // ---------- Actual workers per CWA entered in the tracker (cwa_actuals.csv) ----------
   const CWA_COLS = ['date', 'cwa', 'workers', 'saved_at'];
   function cwaFromCSV(text) {
@@ -2764,13 +3158,14 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
     renderClearance();
     renderSchedule(D);
     renderCalendar();
+    renderAlign();
     applyPanes();
   }
 
   // ---------- Show / hide panes (planner view) ----------
   // A hidden pane is left out of the client view and the PDF. In planner view it shrinks to its title,
   // with "Open here" to look inside without showing it to the client.
-  const PANES = { chart: 'bog-card', clearance: 'clearance', schedule: 'schedule', calendar: 'calendar' };
+  const PANES = { chart: 'bog-card', clearance: 'clearance', schedule: 'schedule', calendar: 'calendar', align: 'align' };
   const paneOff = (k) => !!hiddenPanes[k];
   function applyPanes() {
     for (const [k, id] of Object.entries(PANES)) {
@@ -3313,11 +3708,13 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       h += '</div>';
       crewH = schShowClient ? 230 : 420;
     }
+    h += alignReportPages(date);
     h += '</div>';
     $('report').innerHTML = h;
     if ($('rp-chart')) buildCombinedChart($('rp-chart'), upTo, { width: 1040, height: clrOn ? 200 : 350, noTip: true, idPrefix: 'rp' });
     if (crewH) buildCrewChart($('rp-crew'), upTo, { width: 1040, height: crewH, noTip: true, idPrefix: 'rpc' });
     if ($('rp-cal')) buildCalChart($('rp-cal'), { width: 1040, height: 260, noTip: true });
+    if ($('rp-align-chart')) buildAlignChart($('rp-align-chart'), alignCompute(), { width: 1040, height: 190 });
     return date;
   }
   let savedTitle = document.title;
@@ -3377,6 +3774,16 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
   $('upd-refresh').addEventListener('click', () => refreshUpdate(true));
   $('upd-asof').addEventListener('change', (ev) => setUpdAsOf(ev.target.value));
   $('pc-add').addEventListener('click', addPlanChange);
+  function setView(align) {
+    document.body.classList.toggle('view-align', align);
+    $('tab-dash').setAttribute('aria-pressed', String(!align)); $('tab-align').setAttribute('aria-pressed', String(align));
+    render(); window.scrollTo(0, 0);
+  }
+  $('tab-dash').addEventListener('click', () => setView(false));
+  $('tab-align').addEventListener('click', () => setView(true));
+  if (location.hash === '#alignment') { document.body.classList.add('view-align'); $('tab-dash').setAttribute('aria-pressed', 'false'); $('tab-align').setAttribute('aria-pressed', 'true'); }
+  $('reg-add').addEventListener('click', () => { if (!regDraft) regDraft = JSON.parse(JSON.stringify(regRows())); regDraft.push({ concern: '', ms: '', risk: null, cause: '', action: '', owner: 'Harrison', status: 'Open' }); show('reg-dirty'); renderRegister(); const t = $('reg-concern-' + (regDraft.length - 1)); if (t) t.focus(); });
+  $('reg-save').addEventListener('click', saveRegister);
   $('pc-kind').addEventListener('change', () => show('pc-w-wrap', $('pc-kind').value === 'workers'));
   $('sch-show-client').addEventListener('change', async (ev) => {
     schShowClient = ev.target.checked;
@@ -3387,23 +3794,56 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
   // ==CLOUD-START== (cloud build only: Cloud/make_cloud.js inserts this before Start)
   // On claude.ai the data lives in the artifact's shared database, one document per part,
   // instead of CSV files and the copy saved inside the HTML. Uploads use an ordinary file chooser.
-  const CLOUD_DOCS = ['counts', 'cwa', 'clearance', 'schedule', 'calendar', 'update', 'settings'];
-  const CLOUD_ADMIN_DOCS = { schedule: true, calendar: true, settings: true }; // Editors only (matches the db rules)
-  const CLOUD_LABEL = { counts: 'daily counts', cwa: 'CWA actuals', clearance: 'clearance sheet', schedule: 'schedule', calendar: 'calendar', update: 'daily update', settings: 'planner settings' };
+  const CLOUD_DOCS = ['counts', 'cwa', 'clearance', 'schedule', 'calendar', 'update', 'settings', 'alignment'];
+  const CLOUD_ADMIN_DOCS = { schedule: true, calendar: true, settings: true, alignment: true }; // Editors only (matches the db rules)
+  const CLOUD_LABEL = { counts: 'daily counts', cwa: 'CWA actuals', clearance: 'clearance sheet', schedule: 'schedule', calendar: 'calendar', update: 'daily update', settings: 'planner settings', alignment: 'concerns register' };
   const CLOUD_MAX = 250000; // a stored document must stay under 256 KiB
   let cloudDb = null, cloudUser = null, cloudUid = null, cloudWrite = false, cloudAdmin = false, cloudLastErr = '';
   const cloudLoaded = {}, cloudJSON = {}, cloudMeta = {}, cloudQueue = {};
   const cloneData = (d) => JSON.parse(JSON.stringify(d || {}));
+
+  // The master schedule is stored packed (one array per activity, repeated texts stored once) to stay under 256 KiB.
+  const SCH_F = ['id', 'name', 'iwp', 'pct', 'dur', 'start', 'finish', 'float', 'area', 'cwa', 'sub', 'subDesc', 'flags'];
+  const SCH_DICT = { area: 1, cwa: 1, sub: 1, subDesc: 1 };
+  const SCH_BITS = ['startActual', 'finishActual', 'key', 'har', 'vend', 'ms', 'added'];
+  function schPack(s) {
+    if (!s || !s.master) return s;
+    const dict = {}; for (const k in SCH_DICT) dict[k] = [];
+    const rows = s.acts.map((a) => SCH_F.map((k) => {
+      if (k === 'flags') return SCH_BITS.reduce((m, b, i) => m | (a[b] ? 1 << i : 0), 0);
+      const v = a[k];
+      if (SCH_DICT[k]) { if (v == null || v === '') return -1; let i = dict[k].indexOf(v); if (i < 0) { i = dict[k].length; dict[k].push(v); } return i; }
+      return v == null ? null : v;
+    }));
+    return { packed: 1, dataDate: s.dataDate, master: true, file: s.file || '', fields: SCH_F, dict, rows };
+  }
+  function schUnpack(p) {
+    if (!p || !p.packed) return p;
+    const acts = p.rows.map((r) => {
+      const a = {};
+      p.fields.forEach((k, i) => {
+        const v = r[i];
+        if (k === 'flags') { SCH_BITS.forEach((b, j) => { if (v & (1 << j)) a[b] = true; }); return; }
+        if (SCH_DICT[k]) { if (v >= 0) a[k] = p.dict[k][v]; return; }
+        if (v != null) a[k] = v;
+      });
+      if (a.har == null) a.har = false;
+      a.pct = a.pct || 0;
+      return a;
+    });
+    return { dataDate: p.dataDate, acts, master: true, file: p.file };
+  }
 
   function cloudPayload(k) {
     switch (k) {
       case 'counts': return { entries };
       case 'cwa': return { cwaEntries };
       case 'clearance': return { clr: clrLoaded ? clrData : null, clrReadAt, clrHistory };
-      case 'schedule': return { sch: schBase, schReadAt };
+      case 'schedule': return { sch: schPack(schBase), schReadAt };
       case 'calendar': return { cal: calBase, calReadAt };
       case 'update': return { upd: updData, updReadAt, schHistory };
       case 'settings': return { planChanges, hiddenPanes, schOverrides, schShowClient };
+      case 'alignment': return { alignReg };
     }
     return {};
   }
@@ -3414,7 +3854,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
       case 'clearance':
         if (d.clr && Array.isArray(d.clr.people)) { clrData = d.clr; clrLoaded = true; }
         clrReadAt = d.clrReadAt || ''; clrHistory = Array.isArray(d.clrHistory) ? d.clrHistory : []; break;
-      case 'schedule': schBase = d.sch && Array.isArray(d.sch.acts) ? d.sch : null; schReadAt = d.schReadAt || ''; break;
+      case 'schedule': { const s = schUnpack(d.sch); schBase = s && Array.isArray(s.acts) ? s : null; schReadAt = d.schReadAt || ''; break; }
       case 'calendar': calBase = d.cal && Array.isArray(d.cal.dates) ? d.cal : null; calReadAt = d.calReadAt || ''; break;
       case 'update':
         updData = d.upd && Array.isArray(d.upd.acts) ? d.upd : null; updReadAt = d.updReadAt || '';
@@ -3424,6 +3864,7 @@ body.cloud-noadmin #schbar, body.cloud-noadmin #calbar, body.cloud-noadmin #pc-b
         hiddenPanes = d.hiddenPanes && typeof d.hiddenPanes === 'object' ? d.hiddenPanes : {};
         schOverrides = d.schOverrides && typeof d.schOverrides === 'object' ? d.schOverrides : {};
         schShowClient = !!d.schShowClient; break;
+      case 'alignment': alignReg = d.alignReg && Array.isArray(d.alignReg.items) ? d.alignReg : { items: [] }; regDraft = null; break;
     }
   }
 
