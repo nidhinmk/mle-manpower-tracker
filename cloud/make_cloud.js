@@ -36,7 +36,7 @@ rep("    document.title = 'Manpower_Report_' + date;\n    window.print();", "   
 rep("  start();\n  let rt;", "  start();\n  if (CLOUD) cloudInit();\n  let rt;");
 
 // 4. Buttons say what they do online.
-rep('>Connect timesheet…</button>', '>Upload timesheet…</button>');
+rep('>Connect attendance…</button>', '>Upload attendance…</button>');
 rep('>Connect calendar…</button>', '>Upload calendar…</button>');
 rep('>Connect schedule…</button>', '>Upload schedule…</button>');
 rep('>Connect clearance sheet…</button>', '>Upload clearance sheet…</button>');

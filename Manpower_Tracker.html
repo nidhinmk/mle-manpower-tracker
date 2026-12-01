@@ -333,11 +333,11 @@ body:not(.view-align) #align { display: none !important; }
     <p class="msg" id="file-msg" hidden></p>
   </div>
   <div class="filebar planner-only" id="tsbar">
-    <span>Timesheet: <span class="file-name" id="ts-name">not connected</span></span>
+    <span>Attendance: <span class="file-name" id="ts-name">not connected</span></span>
     <span class="muted" id="ts-status"></span>
-    <button type="button" class="btn small" id="ts-allow" hidden>Allow access to timesheet</button>
-    <button type="button" class="btn small" id="ts-refresh" hidden>Refresh from timesheet</button>
-    <button type="button" class="btn ghost small" id="ts-connect">Connect timesheet…</button>
+    <button type="button" class="btn small" id="ts-allow" hidden>Allow access to attendance</button>
+    <button type="button" class="btn small" id="ts-refresh" hidden>Refresh from attendance</button>
+    <button type="button" class="btn ghost small" id="ts-connect">Connect attendance…</button>
     <p class="msg" id="ts-msg" hidden></p>
   </div>
   <div class="filebar planner-only" id="selfbar">
@@ -446,8 +446,8 @@ body:not(.view-align) #align { display: none !important; }
         <div class="actions">
           <button type="submit" class="btn" id="f-save">Save counts</button>
           <p class="msg muted" id="msg-existing" hidden>This date is already logged. Saving replaces its counts.</p>
-          <p class="msg muted" id="msg-from-sheet" hidden>These counts come from the timesheet. Saving makes them a manual correction for this date.</p>
-          <button type="button" class="btn ghost small" id="f-revert" hidden>Go back to timesheet counts</button>
+          <p class="msg muted" id="msg-from-sheet" hidden>These counts come from the attendance sheet. A correction saved here is replaced at the next attendance upload, so fix the attendance sheet instead.</p>
+          <button type="button" class="btn ghost small" id="f-revert" hidden>Go back to attendance counts</button>
           <p class="msg ok" id="msg-saved" hidden>Saved to the data file.</p>
           <p class="msg bad" id="msg-invalid" hidden>Pick a date and enter whole numbers of 0 or more for at least one shift.</p>
           <p class="msg muted" id="msg-linkself" hidden>To make double-clicking the tracker show this save, click "Link Manpower_Tracker.html…" in the Client copy bar at the top.</p>
@@ -752,7 +752,7 @@ body:not(.view-align) #align { display: none !important; }
   <section class="card planner-only" id="review-card" aria-labelledby="review-h" hidden>
     <div>
       <h2 id="review-h">Timesheet cells to check <span class="msg muted" id="review-count"></span></h2>
-      <p class="card-sub">These cells since Nov 9 didn't match a rule, so they are not counted. Fix the cell in the timesheet and click Refresh, or correct that date in the form.</p>
+      <p class="card-sub">These cells in the attendance sheet since Nov 9 didn't match a rule, so they are not counted (for example #REF! errors, or a note with no hours). Fix them in the attendance sheet and upload it again.</p>
     </div>
     <div class="tablewrap">
       <table class="log">
@@ -920,7 +920,9 @@ body:not(.view-align) #align { display: none !important; }
       if (/@ ?home|at home|from home/.test(low)) return 'review'; // paid but not on site
       return /orientation/.test(low) && !/missed/.test(low) ? 'orientation' : 'shift_count';
     }
-    if (isNaN(hours) && /^orientation$/.test(low)) return 'orientation';
+    if (isNaN(hours) && /^orientation\W*$/.test(low)) return 'orientation';
+    if (/missed orientation|didn.?t make orient/.test(low)) return 'called_in';
+    if (/missed (the )?bus|vehicle|funeral|medical|ibew|training|turnover|\bloa\b/.test(low)) return 'called_in';
     if (/leave of/.test(low)) return 'called_in';
     if (/called in|absent|abesent|dropped|no show|no-show/.test(low)) return 'called_in';
     if (/sick/.test(low)) return 'sick';
@@ -969,28 +971,34 @@ body:not(.view-align) #align { display: none !important; }
     }
 
     const byDate = {}, review = [];
-    let counting = false, shift = 'day', people = 0;
+    let counting = false, shift = 'day', people = 0, layout = 'old', inst = false;
     for (let i = hdrIdx + 1; i < grid.length; i++) {
       const [rowNum, row] = grid[i];
       const name = row[1] ? String(row[1].v).replace(/\s+/g, ' ').trim() : '';
       const up = name.toUpperCase();
       if (up.startsWith('CREW TOTALS')) break;
+      // Older layout: "A SHIFT" … "NIGHTS" … "INSTRUMENTATION". Attendance layout: "A SHIFT DAYS" … then "B SHIFT" (nights) …
+      // "Instrumentation A shift" (CELCO, nights when the name says "night shift").
+      if (/^[ABC] SHIFT DAYS$/.test(up)) { counting = true; layout = 'att'; shift = 'day'; inst = false; continue; }
       if (!counting) { if (up === 'A SHIFT') counting = true; continue; }
       if (up === 'NIGHTS') { shift = 'night'; continue; }
       if (up === 'INSTRUMENTATION') { shift = 'day'; continue; }
+      if (layout === 'att' && /^[ABC] SHIFT( NIGHTS?)?$/.test(up)) { shift = 'night'; inst = false; continue; }
+      if (layout === 'att' && /^INSTRUMENTATION [ABC] SHIFT$/.test(up)) { inst = true; continue; }
       if (/^(INSTRUMENTATION )?[ABC] SHIFT$/.test(up) || !name) continue;
+      const sh = inst ? (/night shift/i.test(name) ? 'night' : 'day') : shift;
       people++;
       for (const [c, date] of Object.entries(dateCols)) {
         const cell = row[c];
         const cat = classifyCell(cell && cell.v);
         if (!cat) continue;
-        if (cat === 'review') { review.push({ date, shift, name, row: rowNum, text: String(cell.v).replace(/\s+/g, ' ').trim() }); continue; }
+        if (cat === 'review') { review.push({ date, shift: sh, name, row: rowNum, text: String(cell.v).replace(/\s+/g, ' ').trim() }); continue; }
         const d = (byDate[date] = byDate[date] || {});
-        const s = (d[shift] = d[shift] || {});
+        const s = (d[sh] = d[sh] || {});
         s[cat] = (s[cat] || 0) + 1;
       }
     }
-    return { byDate, review, people };
+    return { byDate, review, people, layout };
   }
   // ==TIMESHEET-PARSER-END==
 
@@ -1800,12 +1808,18 @@ body:not(.view-align) #align { display: none !important; }
         const c = shifts[s];
         if (!c) continue;
         const key = date + '_' + s;
-        if (map[key] && map[key].source !== 'sheet') continue;
+        // A shift counts as filled in when its people reach half the usual size (the counts already held for it,
+        // or the median of the last 7 filled-in days); a half-entered column keeps the hand-entered counts for now.
+        const bogOf = (o) => (o ? (+o.shift_count || 0) + (+o.orientation || 0) : 0);
+        const prev = Object.keys(parsed.byDate).filter((d) => d < date).sort().slice(-7).map((d) => bogOf(parsed.byDate[d][s])).filter((v) => v > 0).sort((x, y) => x - y);
+        const ref = map[key] ? bogOf(map[key]) : prev.length ? prev[Math.floor(prev.length / 2)] : 0;
+        if (bogOf(c) < 0.5 * ref) continue;
+        if (map[key] && map[key].source !== 'sheet' && parsed.layout !== 'att') continue; // older timesheets don't replace hand-entered counts
         const e = { date, shift: s, source: 'sheet' };
         for (const f of FIELDS) e[f] = c[f] || 0;
         e.scheduled_off = c.scheduled_off || 0; // kept in the file only, not shown
         const old = map[key];
-        if (old && FIELDS.every((f) => +old[f] === e[f])) continue;
+        if (old && old.source === 'sheet' && FIELDS.every((f) => +old[f] === e[f])) continue;
         e.saved_at = new Date().toISOString();
         map[key] = e;
         changed++;
@@ -1835,7 +1849,7 @@ body:not(.view-align) #align { display: none !important; }
       const changed = mergeTimesheet(next, parsed);
       if (changed) await writeFile(next);
       entries = next;
-      tsMsg(changed ? 'Updated ' + changed + ' shift entries from the timesheet.' : 'Timesheet read. No changes.', 'ok');
+      tsMsg(changed ? 'Updated ' + changed + ' shift entries from the attendance sheet.' : 'Attendance read. No changes.', 'ok');
       if (changed) await autoSnapshot();
     } catch (e) {
       tsMsg("The timesheet was read, but the counts weren't saved. If manpower_data.csv is open in Excel, close it and click Refresh again.", 'bad');
@@ -1860,7 +1874,7 @@ body:not(.view-align) #align { display: none !important; }
     if (!FS_OK) status = '';
     else if (tsConnected) status = '· read ' + stamp(tsReadAt) + (tsReview.length ? ' · ' + tsReview.length + ' cells to check below' : '');
     else if (tsHandle) status = '· click "Allow access to timesheet" to read it';
-    else status = '· pick Manpower_Look_Ahead_Schedule_1.xlsx to fill the counts automatically';
+    else status = '· pick Manpower Attendance.xlsx to fill the counts automatically';
     setText('ts-status', status);
     show('ts-allow', FS_OK && !!tsHandle && !tsConnected);
     show('ts-refresh', FS_OK && tsConnected);
@@ -3394,7 +3408,7 @@ body:not(.view-align) #align { display: none !important; }
       const tr = tb.insertRow();
       const cell = (t, c) => { const td = tr.insertCell(); td.textContent = t; if (c) td.className = c; return td; };
       cell(longDate(r.date)); cell(r.shifts_logged);
-      if (r.edited && document.body.classList.contains('planner')) tr.cells[1].textContent += ' · edited';
+      if (document.body.classList.contains('planner')) tr.cells[1].textContent += r.edited ? ' · foreman / hand-entered' : ' · attendance';
       cell(fmt(r.day_count)); cell(fmt(r.night_count)); cell(fmt(r.orientation));
       cell(fmt(r.bog), 'strong'); cell(fmt(r.plan_bog));
       cell(sfmt(r.variance), tone(r.variance, r.plan_bog));

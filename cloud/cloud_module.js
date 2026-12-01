@@ -179,8 +179,8 @@
   updateSelfBar = () => {};
   updateCwaBar = () => {};
   updateTsBar = () => {
-    setText('ts-name', tsHandle ? tsHandle.name : 'none uploaded');
-    setText('ts-status', tsConnected ? '· read ' + stamp(tsReadAt) + (tsReview.length ? ' · ' + tsReview.length + ' cells to check below' : '') : '· upload Manpower_Look_Ahead_Schedule_1.xlsx to fill the counts automatically');
+    setText('ts-name', tsHandle ? tsHandle.name : 'none uploaded this visit');
+    setText('ts-status', tsConnected ? '· read ' + stamp(tsReadAt) + (tsReview.length ? ' · ' + tsReview.length + ' cells to check below' : '') : '· upload Manpower Attendance.xlsx to fill the counts automatically');
     show('ts-allow', false); show('ts-refresh', false); show('ts-connect', cloudWrite);
     $('tsbar').classList.remove('attention');
     renderReview();

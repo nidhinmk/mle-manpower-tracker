@@ -1,5 +1,40 @@
 # Changelog
 
+## v1.2, 2026-12-01
+
+**The attendance sheet is the actual boots on ground.**
+
+*Reader (`Manpower Attendance.xlsx`, sheet "Manpower"):*
+- Reads the new layout:
+  - "A/B/C SHIFT DAYS" are day shift; the "B/C SHIFT" sections after them are nights.
+  - "Instrumentation A/B/C shift" (CELCO) is counted as boots on ground, on nights when the name says "night shift".
+  - Office staff and site superintendents stay out.
+- More notes read correctly:
+  - "Orientation." counts as orientation.
+  - "Missed orientation", missed bus, vehicle problems, funeral, medical, IBEW training, turnover and LOA count as absent (Scheduled off).
+  - Rotation days off are still not counted.
+
+*Which numbers win:*
+- Attendance replaces foreman / PF / hand-entered counts for every shift it has filled in. A shift counts as filled in when it reaches half its usual size.
+- Shifts the sheet hasn't filled in yet keep the foreman numbers until it does. Older timesheets still don't replace hand-entered counts.
+
+*Screens:*
+- The planner log marks each day as "attendance" or "foreman / hand-entered".
+- "Upload timesheet…" is now "Upload attendance…".
+- The entry form says a correction on an attendance day will be replaced at the next upload, so fix the sheet.
+
+*Live data:*
+- Applied Dec 1 to the live counts: 38 shift entries changed for Nov 9–28.
+- Nov 9–19 moved by 0–3 people a day; Nov 20–27 by +1 to +15, mostly CELCO and orientation.
+
+*Online:*
+- Artifact version `1796166497-1280`.
+
+*Tools:*
+- `tools/ts_compare.js`: attendance vs tracker, day by day.
+- `tools/att_layout.js`: section layout of an attendance sheet.
+- `tools/apply_attendance.js`: merges an attendance sheet into a counts document with the tracker's own logic.
+
 ## v1.1, 2026-12-01
 
 **Schedule alignment tab.** New tab next to the Dashboard. For the client's request to show Harrison's execution plan, manpower and forecast against the RKM construction-complete and Pre-Ops milestones.
